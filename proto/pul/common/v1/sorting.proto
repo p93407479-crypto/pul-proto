@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package pul.common.v1;
+
+// Направление сортировки.
+enum SortOrder {
+  // Не указано.
+  SORT_ORDER_UNSPECIFIED = 0;
+  // По возрастанию.
+  SORT_ORDER_ASC = 1;
+  // По убыванию.
+  SORT_ORDER_DESC = 2;
+}

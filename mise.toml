@@ -1,0 +1,30 @@
+[tools]
+buf = "1.69.0"
+
+[tasks.deps]
+description = "Обновить зависимости Buf (buf.lock)"
+run = "buf dep update"
+
+[tasks.fmt]
+description = "Отформатировать .proto файлы"
+run = "buf format -w"
+
+[tasks.lint]
+description = "Проверить стиль и комментарии схем"
+run = "buf lint"
+
+[tasks.build]
+description = "Проверить компиляцию всех .proto схем"
+run = "buf build"
+
+[tasks.check]
+description = "Отформатировать, прогнать lint и проверить сборку схем"
+run = [
+  "buf format -w",
+  "buf lint",
+  "buf build",
+]
+
+[tasks.breaking]
+description = "Проверить breaking changes относительно ветки main"
+run = "buf breaking --against '.git#branch=main'"

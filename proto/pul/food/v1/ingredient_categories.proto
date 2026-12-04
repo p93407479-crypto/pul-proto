@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+package pul.food.v1;
+
+import "buf/validate/validate.proto";
+
+// Сервис для управления категориями ингредиентов.
+service IngredientCategoryService {
+  // Возвращает список всех доступных категорий с количеством ингредиентов.
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+
+  // Создаёт новую пользовательскую категорию ингредиентов.
+  rpc CreateCategory(CreateCategoryRequest) returns (CreateCategoryResponse);
+
+  // Переименовывает пользовательскую категорию ингредиентов.
+  rpc UpdateCategory(UpdateCategoryRequest) returns (UpdateCategoryResponse);
+
+  // Удаляет пользовательскую категорию ингредиентов.
+  rpc DeleteCategory(DeleteCategoryRequest) returns (DeleteCategoryResponse);
+}
+
+// Запрос на получение списка категорий.
+message ListCategoriesRequest {}
+
+// Ответ на запрос списка категорий.
+message ListCategoriesResponse {
+  // Список категорий с количеством ингредиентов.
+  repeated CategoryListItem categories = 1;
+}
+
+// Запрос на создание пользовательской категории.
+message CreateCategoryRequest {
+  // Название категории.
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "\\S"
+  }];
+  // Ключ идемпотентности запроса (UUID).
+  optional string idempotency_key = 2 [(buf.validate.field).string.uuid = true];
+}
+
+// Ответ на создание категории.
+message CreateCategoryResponse {
+  // Созданная категория.
+  Category category = 1;
+}
+
+// Запрос на переименование категории.
+message UpdateCategoryRequest {
+  // Идентификатор категории (UUID).
+  string category_id = 1 [(buf.validate.field).string.uuid = true];
+  // Новое название категории.
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+    pattern: "\\S"
+  }];
+}
+
+// Ответ на переименование категории.
+message UpdateCategoryResponse {
+  // Обновлённая категория.
+  Category category = 1;
+}
+
+// Запрос на удаление категории.
+message DeleteCategoryRequest {
+  // Идентификатор категории (UUID).
+  string category_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// Ответ на удаление категории.
+message DeleteCategoryResponse {}
+
+// Категория ингредиентов.
+message Category {
+  // Уникальный идентификатор категории (UUID).
+  string id = 1;
+  // Название категории.
+  string name = 2;
+  // Признак системной категории.
+  bool is_system = 3;
+}
+
+// Элемент списка категорий с количеством ингредиентов.
+message CategoryListItem {
+  // Уникальный идентификатор категории (UUID).
+  string id = 1;
+  // Название категории.
+  string name = 2;
+  // Признак системной категории.
+  bool is_system = 3;
+  // Количество ингредиентов в категории.
+  int32 ingredient_count = 4;
+}
