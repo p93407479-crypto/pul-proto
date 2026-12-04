@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package pul.common.v1;
+
+import "buf/validate/validate.proto";
+
+// Параметры запроса для cursor-based пагинации.
+message TokenPageRequest {
+  // Максимальное количество элементов на странице.
+  optional int32 page_size = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+  // Непрозрачный токен страницы. Отсутствует для первого запроса.
+  optional string page_token = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+// Метаданные cursor-based пагинации в ответе.
+message TokenPageResponse {
+  // Токен следующей страницы. Отсутствует, если страниц больше нет.
+  optional string next_page_token = 1;
+  // Признак наличия следующей страницы.
+  bool has_more = 2;
+}

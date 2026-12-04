@@ -1,0 +1,270 @@
+syntax = "proto3";
+
+package pul.food.v1;
+
+import "buf/validate/validate.proto";
+import "pul/common/v1/pagination.proto";
+import "pul/common/v1/sorting.proto";
+import "pul/food/v1/ingredient_categories.proto";
+
+// Сервис для управления ингредиентами.
+service IngredientService {
+  // Возвращает список ингредиентов с пагинацией, фильтрацией, сортировкой и поиском.
+  rpc ListIngredients(ListIngredientsRequest) returns (ListIngredientsResponse);
+
+  // Возвращает полную карточку ингредиента.
+  rpc GetIngredient(GetIngredientRequest) returns (GetIngredientResponse);
+
+  // Создаёт новый ингредиент.
+  rpc CreateIngredient(CreateIngredientRequest) returns (CreateIngredientResponse);
+
+  // Частично обновляет данные ингредиента.
+  rpc UpdateIngredient(UpdateIngredientRequest) returns (UpdateIngredientResponse);
+
+  // Удаляет ингредиент.
+  rpc DeleteIngredient(DeleteIngredientRequest) returns (DeleteIngredientResponse);
+}
+
+// Запрос на получение списка ингредиентов.
+message ListIngredientsRequest {
+  // Параметры пагинации.
+  pul.common.v1.TokenPageRequest page = 1;
+  // Поле сортировки.
+  IngredientSort sort = 2 [(buf.validate.field).enum.defined_only = true];
+  // Направление сортировки.
+  pul.common.v1.SortOrder order = 3 [(buf.validate.field).enum.defined_only = true];
+  // Фильтр по идентификатору категории (UUID).
+  optional string filter_category_id = 4 [(buf.validate.field).string.uuid = true];
+  // Строка поиска по названию ингредиента.
+  optional string filter_query = 5 [(buf.validate.field).string.max_len = 200];
+}
+
+// Ответ на запрос списка ингредиентов.
+message ListIngredientsResponse {
+  // Список ингредиентов на текущей странице.
+  repeated IngredientListItem ingredients = 1;
+  // Метаданные пагинации.
+  pul.common.v1.TokenPageResponse page = 2;
+}
+
+// Запрос на получение ингредиента.
+message GetIngredientRequest {
+  // Идентификатор ингредиента (UUID).
+  string ingredient_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// Ответ на запрос получения ингредиента.
+message GetIngredientResponse {
+  // Полная информация об ингредиенте.
+  Ingredient ingredient = 1;
+}
+
+// Запрос на создание ингредиента.
+message CreateIngredientRequest {
+  // Название ингредиента.
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+    pattern: "\\S"
+  }];
+  // Идентификатор категории (UUID).
+  string category_id = 2 [(buf.validate.field).string.uuid = true];
+  // Базовая единица измерения.
+  BaseUnit base_unit = 3 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // КБЖУ на 100 единиц базовой единицы измерения.
+  Nutrition nutrition = 4 [(buf.validate.field).required = true];
+  // Дополнительные единицы измерения.
+  repeated ServingSize serving_sizes = 5 [(buf.validate.field).cel = {
+    id: "serving_sizes.unique_units"
+    message: "serving size units must be unique"
+    expression: "this.map(x, x.unit).unique()"
+  }];
+  // Идентификатор сессии загрузки фотографии (UUID).
+  optional string photo_upload_id = 6 [(buf.validate.field).string.uuid = true];
+  // Ключ идемпотентности запроса (UUID).
+  optional string idempotency_key = 7 [(buf.validate.field).string.uuid = true];
+}
+
+// Ответ на создание ингредиента.
+message CreateIngredientResponse {
+  // Созданный ингредиент.
+  Ingredient ingredient = 1;
+}
+
+// Запрос на частичное обновление ингредиента.
+message UpdateIngredientRequest {
+  option (buf.validate.message).cel = {
+    id: "update_ingredient.non_empty"
+    message: "at least one field must be specified for update"
+    expression: "has(this.name) || has(this.category_id) || has(this.base_unit) || has(this.nutrition) || has(this.serving_sizes) || has(this.photo_upload_id) || has(this.remove_photo)"
+  };
+
+  // Идентификатор ингредиента (UUID).
+  string ingredient_id = 1 [(buf.validate.field).string.uuid = true];
+  // Новое название ингредиента.
+  optional string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+    pattern: "\\S"
+  }];
+  // Идентификатор новой категории (UUID).
+  optional string category_id = 3 [(buf.validate.field).string.uuid = true];
+  // Новая базовая единица измерения.
+  optional BaseUnit base_unit = 4 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Новые значения КБЖУ.
+  Nutrition nutrition = 5;
+  // Новый список дополнительных единиц измерения.
+  ServingSizesUpdate serving_sizes = 6;
+  // Действие с фотографией ингредиента.
+  oneof photo_action {
+    // Идентификатор новой сессии загрузки фотографии (UUID) для замены фото.
+    string photo_upload_id = 7 [(buf.validate.field).string.uuid = true];
+    // Признак удаления текущей фотографии.
+    bool remove_photo = 8 [(buf.validate.field).bool.const = true];
+  }
+}
+
+// Ответ на обновление ингредиента.
+message UpdateIngredientResponse {
+  // Обновлённый ингредиент.
+  Ingredient ingredient = 1;
+}
+
+// Запрос на удаление ингредиента.
+message DeleteIngredientRequest {
+  // Идентификатор ингредиента (UUID).
+  string ingredient_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// Ответ на удаление ингредиента.
+message DeleteIngredientResponse {}
+
+// Полная информация об ингредиенте.
+message Ingredient {
+  // Уникальный идентификатор ингредиента (UUID).
+  string id = 1;
+  // Название ингредиента.
+  string name = 2;
+  // URL фотографии ингредиента. Отсутствует, если фото не добавлено.
+  optional string photo_url = 3;
+  // Категория ингредиента.
+  Category category = 4;
+  // Базовая единица измерения.
+  BaseUnit base_unit = 5;
+  // КБЖУ на 100 единиц базовой единицы измерения.
+  Nutrition nutrition = 6;
+  // Дополнительные единицы измерения.
+  repeated ServingSize serving_sizes = 7;
+}
+
+// Краткая информация об ингредиенте для каталога.
+message IngredientListItem {
+  // Уникальный идентификатор ингредиента (UUID).
+  string id = 1;
+  // Название ингредиента.
+  string name = 2;
+  // URL фотографии ингредиента. Отсутствует, если фото не добавлено.
+  optional string photo_url = 3;
+  // Категория ингредиента.
+  Category category = 4;
+  // Базовая единица измерения.
+  BaseUnit base_unit = 5;
+  // КБЖУ на 100 единиц базовой единицы измерения.
+  Nutrition nutrition = 6;
+}
+
+// Базовая единица измерения ингредиента.
+enum BaseUnit {
+  // Не указана.
+  BASE_UNIT_UNSPECIFIED = 0;
+  // Граммы.
+  BASE_UNIT_G = 1;
+  // Миллилитры.
+  BASE_UNIT_ML = 2;
+}
+
+// Питательная ценность (КБЖУ) на 100 единиц базовой единицы измерения.
+message Nutrition {
+  // Калории (ккал).
+  double calories = 1 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
+  // Белки (г).
+  double proteins = 2 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
+  // Жиры (г).
+  double fats = 3 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
+  // Углеводы (г).
+  double carbs = 4 [(buf.validate.field).double = {
+    gte: 0
+    finite: true
+  }];
+}
+
+// Единица измерения из справочника дополнительных единиц.
+enum MeasurementUnit {
+  // Не указана.
+  MEASUREMENT_UNIT_UNSPECIFIED = 0;
+  // Штука (шт).
+  MEASUREMENT_UNIT_PIECE = 1;
+  // Чайная ложка (ч.л.).
+  MEASUREMENT_UNIT_TEASPOON = 2;
+  // Столовая ложка (ст.л.).
+  MEASUREMENT_UNIT_TABLESPOON = 3;
+  // Стакан.
+  MEASUREMENT_UNIT_GLASS = 4;
+  // Щепотка.
+  MEASUREMENT_UNIT_PINCH = 5;
+}
+
+// Дополнительная единица измерения с эквивалентом в базовых единицах.
+message ServingSize {
+  // Единица измерения из справочника.
+  MeasurementUnit unit = 1 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  // Количество базовых единиц (г или мл).
+  double amount = 2 [(buf.validate.field).double = {
+    gt: 0
+    finite: true
+  }];
+}
+
+// Поле сортировки списка ингредиентов.
+enum IngredientSort {
+  // Не указано.
+  INGREDIENT_SORT_UNSPECIFIED = 0;
+  // Сортировка по названию.
+  INGREDIENT_SORT_NAME = 1;
+  // Сортировка по калориям.
+  INGREDIENT_SORT_CALORIES = 2;
+  // Сортировка по белкам.
+  INGREDIENT_SORT_PROTEINS = 3;
+  // Сортировка по жирам.
+  INGREDIENT_SORT_FATS = 4;
+  // Сортировка по углеводам.
+  INGREDIENT_SORT_CARBS = 5;
+}
+
+// Обёртка для обновления списка дополнительных единиц измерения.
+message ServingSizesUpdate {
+  // Новый список дополнительных единиц измерения.
+  repeated ServingSize items = 1 [(buf.validate.field).cel = {
+    id: "serving_sizes.unique_units"
+    message: "serving size units must be unique"
+    expression: "this.map(x, x.unit).unique()"
+  }];
+}
