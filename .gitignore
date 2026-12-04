@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+
+# Generated client/server code should live in service repos or published artifacts,
+# not in this schema-only repository by default.
+gen/
+dist/
+build/
